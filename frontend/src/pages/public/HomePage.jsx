@@ -2,7 +2,6 @@ import React, { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import { eventService } from '../../services/eventService';
 import { seatService } from '../../services/seatService';
-import { SAMPLE_HYDERABAD_EVENTS } from '../../utils/sampleData';
 import { getEventImage } from '../../utils/constants';
 import { EventRow } from '../../components/events/EventRow';
 import { formatDateFull, formatCurrency } from '../../utils/formatters';
@@ -35,8 +34,7 @@ export function HomePage() {
         });
         setEvents(enriched);
       } else {
-        // API succeeded, but database contains no records yet -> preview curated records
-        setEvents(SAMPLE_HYDERABAD_EVENTS);
+        setEvents([]);
       }
     } catch (err) {
       setError(err.message || 'Unable to connect to Eventra server');
@@ -61,12 +59,29 @@ export function HomePage() {
       selectedCategory === 'ALL' || 
       (evt.category && evt.category.toLowerCase().includes(selectedCategory.toLowerCase()));
 
-    return matchesSearch && matchesCategory;
+    let matchesDate = true;
+    if (selectedDateFilter !== 'ALL' && evt.eventDate) {
+      const now = new Date();
+      const todayStr = now.toISOString().split('T')[0];
+      const evtDateStr = String(evt.eventDate).split('T')[0];
+      if (selectedDateFilter === 'TODAY') {
+        matchesDate = evtDateStr === todayStr;
+      } else if (selectedDateFilter === 'THIS WEEKEND') {
+        const evtDate = new Date(evtDateStr + 'T00:00:00');
+        const diffDays = (evtDate - new Date(todayStr + 'T00:00:00')) / (1000 * 60 * 60 * 24);
+        const day = evtDate.getDay();
+        matchesDate = diffDays >= 0 && diffDays <= 7 && (day === 0 || day === 6);
+      } else if (selectedDateFilter === 'THIS MONTH') {
+        matchesDate = evtDateStr.slice(0, 7) === todayStr.slice(0, 7);
+      }
+    }
+
+    return matchesSearch && matchesCategory && matchesDate;
   });
 
-  const featuredEvent = events[0] || SAMPLE_HYDERABAD_EVENTS[0];
+  const featuredEvent = events[0] || null;
   const featuredStartingPrice = featuredEvent?.startingPrice ?? (typeof featuredEvent?.price === 'number' && featuredEvent.price > 0 ? featuredEvent.price : null);
-  const featuredImage = getEventImage(featuredEvent?.category, featuredEvent?.id);
+  const featuredImage = featuredEvent ? getEventImage(featuredEvent.category, featuredEvent.id) : null;
 
   return (
     <div style={{ paddingBottom: '96px' }}>
@@ -349,7 +364,7 @@ export function HomePage() {
                   }}
                 >
                   <MapPin size={15} style={{ color: 'var(--accent)' }} />
-                  <span>{featuredEvent.venue?.name || 'Hyderabad Amphitheatre'}</span>
+                  <span>{featuredEvent.venue?.name || 'Venue TBA'}</span>
                 </div>
               </div>
 
@@ -556,13 +571,25 @@ export function HomePage() {
                   Retry Connection
                 </button>
               </div>
+            ) : events.length === 0 ? (
+              <div style={{ padding: '54px 20px', textAlign: 'center' }}>
+                <p style={{ fontSize: '1.05rem', color: 'var(--ink-primary)', fontWeight: 500, marginBottom: '8px' }}>
+                  No live performances scheduled yet.
+                </p>
+                <p style={{ fontSize: '0.9rem', color: 'var(--ink-secondary)', marginBottom: '20px' }}>
+                  New concerts, theatre productions, and stand-up shows will appear here once published.
+                </p>
+                <Link to="/venues" className="btn btn-outline btn-sm">
+                  Explore Venues
+                </Link>
+              </div>
             ) : filteredEvents.length === 0 ? (
               <div style={{ padding: '54px 20px', textAlign: 'center' }}>
                 <p style={{ fontSize: '1.05rem', color: 'var(--ink-secondary)', marginBottom: '12px' }}>
                   No performances match your current filter.
                 </p>
                 <button 
-                  onClick={() => { setSearchQuery(''); setSelectedCategory('ALL'); }}
+                  onClick={() => { setSearchQuery(''); setSelectedCategory('ALL'); setSelectedDateFilter('ALL'); }}
                   className="btn btn-outline btn-sm"
                 >
                   Reset Filters
@@ -631,11 +658,11 @@ export function HomePage() {
                 and you select your exact row and tier in a focused, distraction-free environment.
               </p>
               <Link 
-                to={`/events/${featuredEvent.id}/book`}
+                to={featuredEvent ? `/events/${featuredEvent.id}/book` : '/events'}
                 className="btn btn-primary"
                 style={{ backgroundColor: 'var(--accent)' }}
               >
-                <span>Experience Seat Selection</span>
+                <span>{featuredEvent ? 'Experience Seat Selection' : 'Browse Events'}</span>
                 <ArrowRight size={15} />
               </Link>
             </div>

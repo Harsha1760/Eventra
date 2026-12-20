@@ -9,18 +9,22 @@ import org.springframework.stereotype.Service;
 import com.eventra.entity.Venue;
 import com.eventra.repository.VenueRepository;
 import com.eventra.repository.EventRepository;
+import com.eventra.repository.SeatRepository;
 
 @Service
 public class VenueService {
 
     private final VenueRepository venueRepository;
     private final EventRepository eventRepository;
+    private final SeatRepository seatRepository;
 
     public VenueService(
             VenueRepository venueRepository,
-            EventRepository eventRepository) {
+            EventRepository eventRepository,
+            SeatRepository seatRepository) {
         this.venueRepository = venueRepository;
         this.eventRepository = eventRepository;
+        this.seatRepository = seatRepository;
     }
 
     public Venue createVenue(Venue venue) {
@@ -53,6 +57,11 @@ public class VenueService {
         if (eventRepository.existsByVenueId(id)) {
             throw new IllegalStateException(
                     "Cannot delete a venue that is assigned to events");
+        }
+
+        if (seatRepository.existsByVenueId(id)) {
+            throw new IllegalStateException(
+                    "Cannot delete a venue that has configured seats");
         }
 
         venueRepository.delete(venue);

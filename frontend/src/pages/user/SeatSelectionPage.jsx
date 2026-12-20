@@ -1,13 +1,12 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import { useParams, useNavigate, Link } from 'react-router-dom';
 import { eventService } from '../../services/eventService';
 import { seatService } from '../../services/seatService';
 import { bookingService } from '../../services/bookingService';
 import { useAuth } from '../../hooks/useAuth';
 import { useToast } from '../../hooks/useToast';
-import { SAMPLE_HYDERABAD_EVENTS, SAMPLE_SEATS } from '../../utils/sampleData';
 import { formatCurrency, formatDateFull, formatTime } from '../../utils/formatters';
-import { ArrowLeft, AlertCircle, Shield, ArrowRight } from 'lucide-react';
+import { ArrowLeft, AlertCircle, Shield, ArrowRight, RefreshCw } from 'lucide-react';
 
 export function SeatSelectionPage() {
   const { id } = useParams();
@@ -20,65 +19,50 @@ export function SeatSelectionPage() {
   const [bookedSeatIds, setBookedSeatIds] = useState(new Set());
   const [selectedSeatIds, setSelectedSeatIds] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState(null);
   const [bookingLoading, setBookingLoading] = useState(false);
   const [errorBanner, setErrorBanner] = useState(null);
 
-  useEffect(() => {
-    async function loadData() {
-      setLoading(true);
-      setErrorBanner(null);
-      try {
-        // 1. Fetch Event
-        let eventData = null;
-        let isRealBackendEvent = false;
-        try {
-          eventData = await eventService.getEventById(id);
-          if (eventData && eventData.id) {
-            isRealBackendEvent = true;
-          }
-        } catch {
-          eventData = SAMPLE_HYDERABAD_EVENTS.find((e) => String(e.id) === String(id));
-        }
-
-        if (!eventData) {
-          eventData = SAMPLE_HYDERABAD_EVENTS[0];
-        }
-        setEvent(eventData);
-
-        // 2. Fetch Seats for Venue
-        let seatList = [];
-        try {
-          if (eventData.venue?.id) {
-            seatList = await seatService.getSeatsByVenue(eventData.venue.id);
-          }
-        } catch {
-          seatList = [];
-        }
-
-        // Only fall back to SAMPLE_SEATS if this is DEMO mode
-        if ((!seatList || seatList.length === 0) && !isRealBackendEvent) {
-          seatList = SAMPLE_SEATS;
-        }
-        setSeats(Array.isArray(seatList) ? seatList : []);
-
-        // 3. Check seat booking statuses from backend
-        try {
-          const seatIds = (seatList || []).map((s) => s.id);
-          const bookedSet = await bookingService.getBookedSeatIds(seatIds, eventData.id);
-          setBookedSeatIds(bookedSet);
-        } catch {
-          setBookedSeatIds(new Set());
-        }
-      } catch (err) {
-        console.error('Error loading theatre session', err);
-        setEvent(SAMPLE_HYDERABAD_EVENTS[0]);
-        setSeats(SAMPLE_SEATS);
-      } finally {
-        setLoading(false);
+  const loadData = useCallback(async () => {
+    setLoading(true);
+    setLoadError(null);
+    setErrorBanner(null);
+    try {
+      // 1. Fetch Event from backend
+      const eventData = await eventService.getEventById(id);
+      if (!eventData || !eventData.id) {
+        throw new Error('Event not found with ID: ' + id);
       }
+      setEvent(eventData);
+
+      // 2. Fetch Seats for Venue
+      let seatList = [];
+      if (eventData.venue?.id) {
+        seatList = await seatService.getSeatsByVenue(eventData.venue.id);
+      }
+      const normalizedSeats = Array.isArray(seatList) ? seatList : [];
+      setSeats(normalizedSeats);
+
+      // 3. Check seat booking statuses from backend
+      if (normalizedSeats.length > 0) {
+        const seatIds = normalizedSeats.map((s) => s.id);
+        const bookedSet = await bookingService.getBookedSeatIds(seatIds, eventData.id);
+        setBookedSeatIds(bookedSet);
+      } else {
+        setBookedSeatIds(new Set());
+      }
+    } catch (err) {
+      setEvent(null);
+      setSeats([]);
+      setLoadError(err.message || 'Unable to load event seating from Eventra server.');
+    } finally {
+      setLoading(false);
     }
-    loadData();
   }, [id]);
+
+  useEffect(() => {
+    loadData();
+  }, [loadData]);
 
   const toggleSeat = (seatId) => {
     if (bookedSeatIds.has(seatId)) return;
@@ -160,6 +144,26 @@ export function SeatSelectionPage() {
     );
   }
 
+  if (loadError || !event) {
+    return (
+      <div style={{ padding: '80px 20px', textAlign: 'center', flex: 1 }}>
+        <h2 style={{ color: '#FFFFFF', marginBottom: '10px' }}>Unable to Load Theatre Session</h2>
+        <p style={{ color: 'var(--theatre-ink-muted)', marginBottom: '24px' }}>
+          {loadError || 'The requested event could not be found.'}
+        </p>
+        <div style={{ display: 'flex', justifyContent: 'center', gap: '12px' }}>
+          <button onClick={loadData} className="btn btn-primary btn-sm">
+            <RefreshCw size={14} />
+            <span>Retry</span>
+          </button>
+          <Link to="/events" className="btn btn-outline btn-sm">
+            Back to Events
+          </Link>
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div style={{ paddingBottom: '120px', flex: 1, display: 'flex', flexDirection: 'column' }}>
       {/* Theatre Navigation Top-Bar */}
@@ -200,7 +204,7 @@ export function SeatSelectionPage() {
                 {event.name}
               </span>
               <span className="font-mono" style={{ fontSize: '0.78rem', color: '#8E8E98' }}>
-                {formatDateFull(event.eventDate)} · {formatTime(event.startTime)} · {event.venue?.name || 'Hyderabad'}
+                {formatDateFull(event.eventDate)} · {formatTime(event.startTime)} · {event.venue?.name || 'Venue TBA'}
               </span>
             </div>
           </div>

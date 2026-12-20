@@ -1,19 +1,106 @@
-import React from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import { useLocation, useParams, Link } from 'react-router-dom';
+import { bookingService } from '../../services/bookingService';
+import { eventService } from '../../services/eventService';
+import { useAuth } from '../../hooks/useAuth';
 import { formatDateFull, formatTime, formatCurrency, formatBookingRef } from '../../utils/formatters';
-import { Check, ArrowRight, Printer } from 'lucide-react';
+import { Check, ArrowRight, Printer, RefreshCw } from 'lucide-react';
 
 export function BookingConfirmationPage() {
   const { id } = useParams();
   const location = useLocation();
-  const booking = location.state?.booking;
-  const event = location.state?.event;
+  const { user } = useAuth();
+  const userId = user?.id;
 
-  const bookingRef = formatBookingRef(id || booking?.bookingId);
-  const eventName = booking?.eventName || event?.name || 'Symphony of the Deccan';
-  const seatNumbers = booking?.seatNumbers || ['A3', 'A4'];
-  const totalAmount = booking?.totalAmount != null ? booking.totalAmount : 0;
-  const bookingDate = booking?.bookingDate ? formatDateFull(booking.bookingDate) : 'Today';
+  const [booking, setBooking] = useState(location.state?.booking || null);
+  const [event, setEvent] = useState(location.state?.event || null);
+  const [loading, setLoading] = useState(!location.state?.booking);
+  const [error, setError] = useState(null);
+
+  const loadConfirmation = useCallback(async () => {
+    if (location.state?.booking) {
+      setBooking(location.state.booking);
+      if (location.state?.event) {
+        setEvent(location.state.event);
+      }
+      setLoading(false);
+      return;
+    }
+
+    if (!userId) {
+      setLoading(false);
+      setError('Booking details are unavailable. Please view your bookings history.');
+      return;
+    }
+
+    setLoading(true);
+    setError(null);
+    try {
+      const userBookings = await bookingService.getUserBookings(userId);
+      const matched = Array.isArray(userBookings)
+        ? userBookings.find((b) => String(b.bookingId) === String(id))
+        : null;
+
+      if (!matched) {
+        throw new Error('Booking #' + id + ' was not found in your account.');
+      }
+      setBooking(matched);
+
+      if (matched.eventId) {
+        try {
+          const evtData = await eventService.getEventById(matched.eventId);
+          setEvent(evtData);
+        } catch {
+          // Non-blocking: booking still displays eventName, seats, and totalAmount
+        }
+      }
+    } catch (err) {
+      setError(err.message || 'Unable to load booking confirmation.');
+    } finally {
+      setLoading(false);
+    }
+  }, [id, location.state, userId]);
+
+  useEffect(() => {
+    loadConfirmation();
+  }, [loadConfirmation]);
+
+  if (loading) {
+    return (
+      <div style={{ padding: '80px 0', textAlign: 'center', fontFamily: 'var(--font-mono)', color: 'var(--ink-muted)' }}>
+        Loading booking confirmation...
+      </div>
+    );
+  }
+
+  if (error || !booking) {
+    return (
+      <div style={{ padding: '80px 20px', textAlign: 'center', backgroundColor: 'var(--bg-paper)' }}>
+        <div className="container-narrow">
+          <h2 style={{ color: 'var(--accent)', marginBottom: '10px' }}>Booking Confirmation Unavailable</h2>
+          <p style={{ color: 'var(--ink-secondary)', marginBottom: '24px' }}>
+            {error || 'We could not retrieve the details for this booking.'}
+          </p>
+          <div style={{ display: 'flex', justifyContent: 'center', gap: '12px', flexWrap: 'wrap' }}>
+            <button onClick={loadConfirmation} className="btn btn-outline btn-sm">
+              <RefreshCw size={14} />
+              <span>Retry</span>
+            </button>
+            <Link to="/my-bookings" className="btn btn-primary btn-sm">
+              View My Bookings
+            </Link>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  const bookingRef = formatBookingRef(booking.bookingId || id);
+  const eventName = booking.eventName || event?.name || 'Reserved Event';
+  const seatNumbers = Array.isArray(booking.seatNumbers) ? booking.seatNumbers : [];
+  const totalAmount = booking.totalAmount != null ? booking.totalAmount : 0;
+  const bookingDate = booking.bookingDate ? formatDateFull(booking.bookingDate) : '—';
+  const statusLabel = booking.status || 'CONFIRMED';
 
   const handlePrint = () => {
     window.print();
@@ -24,7 +111,7 @@ export function BookingConfirmationPage() {
       <div className="container-narrow">
         {/* Subtle Top Confirmed Header */}
         <div style={{ textAlign: 'center', marginBottom: '36px' }}>
-          <div 
+          <div
             style={{
               display: 'inline-flex',
               alignItems: 'center',
@@ -40,13 +127,13 @@ export function BookingConfirmationPage() {
             }}
           >
             <Check size={14} />
-            <span>RESERVATION CONFIRMED & ISSUED</span>
+            <span>RESERVATION {statusLabel} &amp; ISSUED</span>
           </div>
           <h1 style={{ fontSize: 'clamp(2rem, 3.5vw, 2.8rem)', marginBottom: '10px' }}>
             Your Ticket Pass
           </h1>
           <p style={{ color: 'var(--ink-secondary)', fontSize: '0.98rem' }}>
-            Booking reference <span className="font-mono" style={{ fontWeight: 600, color: 'var(--ink-primary)' }}>{bookingRef}</span> is verified on the blockchain and saved to your account.
+            Booking reference <span className="font-mono" style={{ fontWeight: 600, color: 'var(--ink-primary)' }}>{bookingRef}</span> is confirmed and saved to your account.
           </p>
         </div>
 
@@ -55,7 +142,7 @@ export function BookingConfirmationPage() {
           {/* Top Ticket Header */}
           <div style={{ padding: '32px 36px 20px 36px', backgroundColor: '#FFFFFF' }}>
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '16px' }}>
-              <div 
+              <div
                 style={{
                   fontFamily: 'var(--font-mono)',
                   fontSize: '0.75rem',
@@ -65,9 +152,11 @@ export function BookingConfirmationPage() {
                   textTransform: 'uppercase',
                 }}
               >
-                EVENTRA DIGITAL PASS · HYDERABAD
+                EVENTRA DIGITAL PASS
               </div>
-              <span className="badge badge-open">CONFIRMED</span>
+              <span className={`badge ${statusLabel === 'CANCELLED' ? 'badge-cancelled' : 'badge-open'}`}>
+                {statusLabel}
+              </span>
             </div>
 
             <h2 style={{ fontSize: '1.9rem', marginBottom: '10px', color: 'var(--ink-primary)' }}>
@@ -86,7 +175,7 @@ export function BookingConfirmationPage() {
 
           {/* Middle Details Grid */}
           <div style={{ padding: '16px 36px 32px 36px', backgroundColor: '#FFFFFF' }}>
-            <div 
+            <div
               style={{
                 display: 'grid',
                 gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))',
@@ -95,32 +184,32 @@ export function BookingConfirmationPage() {
               }}
             >
               <div>
-                <span className="form-label">Date & Timing</span>
+                <span className="form-label">Date &amp; Timing</span>
                 <div className="font-mono" style={{ fontSize: '0.95rem', fontWeight: 600, color: 'var(--ink-primary)' }}>
-                  {event?.eventDate ? formatDateFull(event.eventDate) : 'Upcoming Performance'}
+                  {event?.eventDate ? formatDateFull(event.eventDate) : 'Date TBA'}
                 </div>
                 <div className="font-mono" style={{ fontSize: '0.82rem', color: 'var(--ink-muted)' }}>
-                  {event?.startTime ? formatTime(event.startTime) : '19:30 IST'}
+                  {event?.startTime ? formatTime(event.startTime) : 'Time TBA'}
                 </div>
               </div>
 
               <div>
                 <span className="form-label">Venue</span>
                 <div style={{ fontSize: '0.95rem', fontWeight: 600, color: 'var(--ink-primary)' }}>
-                  {event?.venue?.name || 'Hyderabad Amphitheatre'}
+                  {event?.venue?.name || 'Venue TBA'}
                 </div>
                 <div style={{ fontSize: '0.82rem', color: 'var(--ink-muted)' }}>
-                  {event?.venue?.location || 'Saifabad, Hyderabad'}
+                  {event?.venue?.location || 'See event details'}
                 </div>
               </div>
 
               <div>
                 <span className="form-label">Allocated Seats</span>
                 <div className="font-mono" style={{ fontSize: '1.1rem', fontWeight: 700, color: 'var(--accent)' }}>
-                  {seatNumbers.join(', ')}
+                  {seatNumbers.length > 0 ? seatNumbers.join(', ') : '—'}
                 </div>
                 <div style={{ fontSize: '0.78rem', color: 'var(--ink-muted)' }}>
-                  {seatNumbers.length} Reserved Pass{seatNumbers.length > 1 ? 'es' : ''}
+                  {seatNumbers.length} Reserved Pass{seatNumbers.length === 1 ? '' : 'es'}
                 </div>
               </div>
 
@@ -130,13 +219,13 @@ export function BookingConfirmationPage() {
                   {formatCurrency(totalAmount)}
                 </div>
                 <div className="badge badge-subtle" style={{ fontSize: '0.68rem', marginTop: '4px' }}>
-                  PAID VIA BACKEND
+                  SERVER-VERIFIED TOTAL
                 </div>
               </div>
             </div>
 
-            {/* Simulated Barcode / Optical Scan Block */}
-            <div 
+            {/* Optical Scan Block */}
+            <div
               style={{
                 borderTop: '1px solid var(--border-subtle)',
                 paddingTop: '20px',
@@ -180,4 +269,3 @@ export function BookingConfirmationPage() {
     </div>
   );
 }
-

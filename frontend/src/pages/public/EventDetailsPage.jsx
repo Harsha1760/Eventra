@@ -1,11 +1,10 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import { useParams, Link, useNavigate } from 'react-router-dom';
 import { eventService } from '../../services/eventService';
 import { seatService, deriveSeatTiers } from '../../services/seatService';
-import { SAMPLE_HYDERABAD_EVENTS, SAMPLE_SEATS } from '../../utils/sampleData';
 import { getEventImage } from '../../utils/constants';
 import { formatDateFull, formatTime, formatCurrency } from '../../utils/formatters';
-import { Calendar, Clock, MapPin, Users, ArrowRight, ArrowLeft } from 'lucide-react';
+import { Calendar, Clock, MapPin, Users, ArrowRight, ArrowLeft, RefreshCw } from 'lucide-react';
 
 export function EventDetailsPage() {
   const { id } = useParams();
@@ -15,60 +14,39 @@ export function EventDetailsPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
 
-  useEffect(() => {
-    async function loadEventData() {
-      setLoading(true);
-      setError(null);
-      try {
-        let eventData = null;
-        let isRealBackendEvent = false;
-
-        try {
-          eventData = await eventService.getEventById(id);
-          if (eventData && eventData.id) {
-            isRealBackendEvent = true;
-          }
-        } catch {
-          // If backend 404s, allow viewing sample event in demo mode
-          const sample = SAMPLE_HYDERABAD_EVENTS.find((e) => String(e.id) === String(id));
-          if (sample) {
-            eventData = sample;
-          } else {
-            throw new Error('Performance not found with ID: ' + id);
-          }
-        }
-
-        if (!eventData) {
-          throw new Error('Performance not found with ID: ' + id);
-        }
-
-        setEvent(eventData);
-
-        // Fetch actual venue seats
-        if (isRealBackendEvent) {
-          if (eventData.venue?.id) {
-            try {
-              const venueSeats = await seatService.getSeatsByVenue(eventData.venue.id);
-              // For REAL backend events, only use actual venue seats. Never fall back to SAMPLE_SEATS!
-              setSeats(Array.isArray(venueSeats) ? venueSeats : []);
-            } catch {
-              setSeats([]);
-            }
-          } else {
-            setSeats([]);
-          }
-        } else {
-          // Intentional demo mode for sample events
-          setSeats(SAMPLE_SEATS);
-        }
-      } catch (err) {
-        setError(err.message || 'Unable to connect to Eventra server');
-      } finally {
-        setLoading(false);
+  const loadEventData = useCallback(async () => {
+    setLoading(true);
+    setError(null);
+    try {
+      const eventData = await eventService.getEventById(id);
+      if (!eventData || !eventData.id) {
+        throw new Error('Performance not found with ID: ' + id);
       }
+
+      setEvent(eventData);
+
+      if (eventData.venue?.id) {
+        try {
+          const venueSeats = await seatService.getSeatsByVenue(eventData.venue.id);
+          setSeats(Array.isArray(venueSeats) ? venueSeats : []);
+        } catch {
+          setSeats([]);
+        }
+      } else {
+        setSeats([]);
+      }
+    } catch (err) {
+      setEvent(null);
+      setSeats([]);
+      setError(err.message || 'Unable to connect to Eventra server');
+    } finally {
+      setLoading(false);
     }
-    loadEventData();
   }, [id]);
+
+  useEffect(() => {
+    loadEventData();
+  }, [loadEventData]);
 
   if (loading) {
     return (
@@ -83,9 +61,15 @@ export function EventDetailsPage() {
       <div style={{ padding: '80px 0', textAlign: 'center' }}>
         <h2 style={{ color: 'var(--accent)', marginBottom: '8px' }}>Unable to Load Performance</h2>
         <p style={{ color: 'var(--ink-secondary)', marginBottom: '20px' }}>{error}</p>
-        <Link to="/events" className="btn btn-outline btn-sm">
-          Back to Discover
-        </Link>
+        <div style={{ display: 'flex', justifyContent: 'center', gap: '12px' }}>
+          <button onClick={loadEventData} className="btn btn-primary btn-sm">
+            <RefreshCw size={14} />
+            <span>Retry</span>
+          </button>
+          <Link to="/events" className="btn btn-outline btn-sm">
+            Back to Discover
+          </Link>
+        </div>
       </div>
     );
   }
@@ -170,7 +154,7 @@ export function EventDetailsPage() {
                   {event.category || 'Live Performance'}
                 </span>
                 <div style={{ fontSize: '1.25rem', fontWeight: 600, color: '#FFF' }}>
-                  {event.venue?.name || 'Hyderabad Amphitheatre'}
+                  {event.venue?.name || 'Venue TBA'}
                 </div>
               </div>
             </div>
@@ -256,7 +240,7 @@ export function EventDetailsPage() {
                   <MapPin size={14} /> Venue
                 </span>
                 <span style={{ fontSize: '0.95rem', fontWeight: 600, color: 'var(--ink-primary)' }}>
-                  {event.venue?.name || 'Hyderabad Central Stage'}
+                  {event.venue?.name || 'Venue TBA'}
                 </span>
               </div>
 

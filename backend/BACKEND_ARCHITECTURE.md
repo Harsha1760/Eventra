@@ -63,7 +63,7 @@ EVENTRA is structured strictly according to the classic enterprise layered patte
                             ▼
 ┌────────────────────────────────────────────────────────┐
 │                   Persistence Layer                    │
-│            MySQL 8.0 Engine (eventra DB)               │
+│       Neon Cloud PostgreSQL Engine (eventra DB)        │
 └────────────────────────────────────────────────────────┘
 ```
 
@@ -163,7 +163,7 @@ sequenceDiagram
     participant Ctrl as AuthController
     participant Svc as AuthService
     participant JWT as JwtService
-    participant DB as MySQL (Users)
+    participant DB as PostgreSQL (Users)
 
     Note over Client,DB: Login Sequence
     Client->>Ctrl: POST /api/auth/login {email, password}

@@ -122,8 +122,8 @@ public class BookingService {
             throw new IllegalStateException("Event does not have an assigned venue");
         }
 
-        // Retrieve and validate requested seats
-        List<Seat> seats = seatRepository.findAllById(uniqueSeatIds);
+        // Retrieve and lock requested seats in deterministic order to prevent concurrent double-booking
+        List<Seat> seats = seatRepository.findAllByIdForUpdate(uniqueSeatIds);
         if (seats.size() != uniqueSeatIds.size()) {
             throw new NoSuchElementException("One or more selected seats do not exist");
         }

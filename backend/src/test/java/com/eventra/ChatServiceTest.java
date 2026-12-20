@@ -11,6 +11,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.test.context.ActiveProfiles;
 
 import com.eventra.config.AiClientConfig;
 import com.eventra.dto.ChatRequest;
@@ -28,6 +29,7 @@ import jakarta.validation.Validator;
 import jakarta.validation.ValidatorFactory;
 
 @SpringBootTest
+@ActiveProfiles("test")
 class ChatServiceTest {
 
     @Autowired

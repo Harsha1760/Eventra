@@ -1,111 +1,104 @@
-# Eventra
+# Eventra — Concert & Event Ticket Booking Platform
 
-Eventra is a full-stack event booking and management platform built for discovering events, reserving seats, and managing reservations for both users and administrators.
-
-It combines a React + Vite frontend with a Spring Boot backend and MySQL database to deliver a complete event ticketing experience.
-
-## Overview
-
-Eventra enables:
-
-- browsing upcoming events and venues
-- viewing seat categories and pricing
-- booking tickets for selected seats
-- managing user profiles and authentication
-- handling admin operations for events, venues, seats, and bookings
-- secure JWT-based API access with role-based authorization
-
-## Tech Stack
-
-### Frontend
-- React 19
-- Vite
-- React Router
-- Lucide React
-- JavaScript
-
-### Backend
-- Java 17
-- Spring Boot 4.1.1
-- Spring Security
-- Spring Data JPA
-- MySQL
-- Flyway
-- JWT authentication
-
-## Project Structure
-
-```text
-Eventra/
-├── backend/              # Spring Boot API and database layer
-├── frontend/             # React frontend application
-├── .gitignore
-├── README.md             # Project overview and setup
-└── LICENSE               # (if added later)
-```
-
-## Features
-
-- user signup and login
-- JWT-based protected routes
-- public event and venue browsing
-- seat selection and pricing validation
-- booking creation and cancellation
-- admin dashboard capabilities for event and venue management
-- secure handling of booking and seat history
-
-## Run the Application
-
-### Frontend
-
-```bash
-cd frontend
-npm install
-npm run dev
-```
-
-The frontend runs on the default Vite port, usually:
-
-- http://localhost:5173
-
-### Backend
-
-```bash
-cd backend
-./mvnw clean install
-./mvnw spring-boot:run
-```
-
-The backend runs on:
-
-- http://localhost:4040
-
-## Environment Setup
-
-Make sure MySQL is running and configure the backend environment variables as defined in:
-
-- `backend/.env.example`
-
-## Documentation
-
-The backend includes detailed project documentation:
-
-- `backend/README.md`
-- `backend/API_DOCUMENTATION.md`
-- `backend/BACKEND_ARCHITECTURE.md`
-- `backend/DATABASE_SCHEMA.md`
-- `backend/SETUP_GUIDE.md`
-
-## Repository Links
-
-- Frontend: `frontend/`
-- Backend: `backend/`
-- Live app: https://eventra-pi-black.vercel.app
-
-## License
-
-This project does not currently declare a license in the repository metadata.
+Eventra is a full-stack concert and event ticket booking platform built with **Spring Boot 4.1.1** (Java 17/21), **React 19 + Vite**, **Neon Cloud PostgreSQL**, **Spring Security + JWT**, and **Flyway**.
 
 ---
 
-Built for event booking, seat management, and admin operations.
+## Architecture
+
+- **Frontend (`frontend/`)**: React 19 + Vite SPA with editorial discovery pages, Theatre Mode seat selection, user booking management, admin dashboard, and an optional AI assistant widget. Deployed on **Vercel** (`vercel.json` SPA rewrites).
+- **Backend (`backend/`)**: Layered Spring Boot REST API (`Controller → Service → Repository → PostgreSQL`) with stateless JWT authentication, role-based access control (`USER` / `ADMIN`), pessimistic seat locking (`SELECT ... FOR UPDATE`), and Flyway schema migrations. Containerized with `backend/Dockerfile` for **Render**.
+- **Database**: **Neon Cloud PostgreSQL** (`eventra` database) with SSL (`sslmode=require`) and HikariCP connection pooling tuned for Neon free-tier limits.
+
+For detailed backend internals, see:
+- [backend/README.md](backend/README.md)
+- [backend/BACKEND_ARCHITECTURE.md](backend/BACKEND_ARCHITECTURE.md)
+- [backend/DATABASE_SCHEMA.md](backend/DATABASE_SCHEMA.md)
+- [backend/API_DOCUMENTATION.md](backend/API_DOCUMENTATION.md)
+- [backend/SETUP_GUIDE.md](backend/SETUP_GUIDE.md)
+
+---
+
+## Local Development Setup
+
+### 1. Backend (`backend/`)
+1. Copy `backend/.env.example` to `backend/.env` and fill in your Neon PostgreSQL credentials and secrets:
+   - `DB_HOST` (e.g. `your-project-pooler.region.aws.neon.tech`)
+   - `DB_PORT=5432`
+   - `DB_NAME=eventra`
+   - `DB_USERNAME=neondb_owner`
+   - `DB_PASSWORD`
+   - `FLYWAY_BASELINE_ON_MIGRATE=false` (for a fresh database)
+   - `JWT_SECRET` (minimum 32 characters)
+   - `CORS_ALLOWED_ORIGINS=http://localhost:5173,http://localhost:3000,http://127.0.0.1:5173`
+   - `GROQ_API_KEY` (optional, for AI chat assistant)
+2. Start the backend on port `4040`:
+   ```powershell
+   cd backend
+   .\mvnw.cmd spring-boot:run
+   ```
+
+### 2. Frontend (`frontend/`)
+1. Copy `frontend/.env.example` to `frontend/.env` (`VITE_API_BASE_URL=http://localhost:4040`).
+2. Install dependencies and start Vite:
+   ```powershell
+   cd frontend
+   npm install
+   npm run dev
+   ```
+
+---
+
+## Database Migrations & Admin Configuration
+
+- **Flyway**: `V1__initial_schema.sql` creates all tables (`users`, `venues`, `events`, `seats`, `bookings`, `booking_seats`), foreign keys, indexes, and unique constraints (`uk_users_email`, `uk_seats_venue_seat_number`). Hibernate runs with `spring.jpa.hibernate.ddl-auto=validate`.
+- **Admin Access**: Public registration (`POST /api/users`) always assigns `role = 'USER'`. Admin accounts (such as `admin123@eventra.com`) are provisioned directly in the database with `role = 'ADMIN'`.
+
+---
+
+## Testing
+
+All backend tests use the isolated `test` profile (`src/test/resources/application-test.properties`), which defaults to a disposable in-memory H2 database in PostgreSQL compatibility mode so tests never mutate your Neon database.
+
+```powershell
+cd backend
+.\mvnw.cmd clean test
+.\mvnw.cmd clean package
+```
+
+To run the test suite against an **isolated Neon branch** or local PostgreSQL instance instead of H2:
+```powershell
+$env:TEST_DB_URL = "jdbc:postgresql://<neon-branch-host>:5432/eventra?sslmode=require"
+$env:TEST_DB_USERNAME = "neondb_owner"
+$env:TEST_DB_PASSWORD = "<branch-password>"
+$env:TEST_DB_DRIVER = "org.postgresql.Driver"
+.\mvnw.cmd clean test
+```
+
+Frontend checks:
+```powershell
+cd frontend
+npm run lint
+npm run build
+```
+
+---
+
+## Deployment (Render & Vercel)
+
+### Render (Backend Docker)
+- **Root Directory**: `backend`
+- **Environment**: Docker (`backend/Dockerfile`)
+- **Required Env Vars**: `PORT=4040`, `DB_HOST`, `DB_PORT=5432`, `DB_NAME=eventra`, `DB_USERNAME=neondb_owner`, `DB_PASSWORD`, `FLYWAY_BASELINE_ON_MIGRATE=false`, `JWT_SECRET`, `CORS_ALLOWED_ORIGINS=https://<your-vercel-domain>` (plus `GROQ_API_KEY` if using AI chat).
+
+### Vercel (Frontend SPA)
+- **Root Directory**: `frontend`
+- **Build Command**: `npm run build` | **Output Directory**: `dist`
+- **SPA Routing**: Handled by `frontend/vercel.json`.
+- **Required Env Vars**: `VITE_API_BASE_URL=https://<your-render-service>.onrender.com`
+
+---
+
+## Known Limitations
+- Seat availability on the frontend seat-selection page checks each seat via `/api/bookings/seat-check`; large venues may benefit from a single batch endpoint in a future iteration.
+- Neon free-tier compute auto-suspends after inactivity; the first request after idle may take a few seconds to wake the database.

@@ -16,7 +16,7 @@ public class BackendApplication {
     }
 
     /**
-     * Normalizes a database URL to ensure it starts with jdbc: for MySQL Connector/J.
+     * Normalizes a database URL to ensure it starts with jdbc:postgresql:// for PostgreSQL JDBC.
      */
     public static String normalizeJdbcUrl(String url) {
         if (url == null) {
@@ -26,11 +26,13 @@ public class BackendApplication {
         if (normalized.isEmpty()) {
             return "";
         }
-        if (normalized.startsWith("mysql://")) {
+        if (normalized.startsWith("postgres://")) {
+            normalized = "jdbc:postgresql://" + normalized.substring("postgres://".length());
+        } else if (normalized.startsWith("postgresql://")) {
             normalized = "jdbc:" + normalized;
         }
         if (normalized.contains("ssl-mode=")) {
-            normalized = normalized.replace("ssl-mode=", "sslMode=");
+            normalized = normalized.replace("ssl-mode=", "sslmode=");
         }
         return normalized;
     }

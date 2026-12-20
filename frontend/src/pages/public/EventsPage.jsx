@@ -3,7 +3,6 @@ import { useSearchParams, useParams, useNavigate } from 'react-router-dom';
 import { eventService } from '../../services/eventService';
 import { venueService } from '../../services/venueService';
 import { seatService } from '../../services/seatService';
-import { SAMPLE_HYDERABAD_EVENTS } from '../../utils/sampleData';
 import { EventRow } from '../../components/events/EventRow';
 import { CATEGORIES } from '../../utils/constants';
 import { Search, RefreshCw, MapPin, X } from 'lucide-react';
@@ -59,8 +58,7 @@ export function EventsPage() {
         });
         setEvents(enriched);
       } else {
-        // API succeeded, but database contains no records -> preview curated sample
-        setEvents(SAMPLE_HYDERABAD_EVENTS);
+        setEvents([]);
       }
     } catch (err) {
       setError(err.message || 'Unable to connect to Eventra server');
@@ -389,6 +387,20 @@ export function EventsPage() {
               >
                 <RefreshCw size={13} />
                 <span>Retry Connection</span>
+              </button>
+            </div>
+          ) : events.length === 0 ? (
+            <div style={{ padding: '64px 24px', textAlign: 'center' }}>
+              <h3 style={{ marginBottom: '8px' }}>No events scheduled yet</h3>
+              <p style={{ color: 'var(--ink-secondary)', marginBottom: '20px' }}>
+                There are currently no published events in the registry. Check back soon or explore available venues.
+              </p>
+              <button
+                onClick={fetchEvents}
+                className="btn btn-outline btn-sm"
+              >
+                <RefreshCw size={13} />
+                <span>Refresh</span>
               </button>
             </div>
           ) : filteredEvents.length === 0 ? (

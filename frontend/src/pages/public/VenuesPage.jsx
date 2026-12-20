@@ -16,13 +16,7 @@ export function VenuesPage() {
       if (Array.isArray(data) && data.length > 0) {
         setVenues(data);
       } else {
-        // API succeeded, but database contains no records -> preview curated sample
-        setVenues([
-          { id: 1, name: 'Ravindra Bharathi Auditorium', location: 'Saifabad, Hyderabad', capacity: 1100 },
-          { id: 2, name: 'Chowmahalla Palace Amphitheatre', location: 'Khilwat, Old City, Hyderabad', capacity: 850 },
-          { id: 3, name: 'Shilpakala Vedika', location: 'Hitec City, Hyderabad', capacity: 2500 },
-          { id: 4, name: 'Gachibowli Amphitheatre', location: 'Gachibowli, Hyderabad', capacity: 3500 },
-        ]);
+        setVenues([]);
       }
     } catch (err) {
       setError(err.message || 'Unable to connect to Eventra server');
@@ -85,6 +79,16 @@ export function VenuesPage() {
               <p style={{ color: 'var(--ink-secondary)', marginBottom: '16px' }}>{error}</p>
               <button onClick={loadVenues} className="btn btn-outline btn-sm">
                 Retry Connection
+              </button>
+            </div>
+          ) : venues.length === 0 ? (
+            <div style={{ padding: '48px 20px', gridColumn: '1 / -1', textAlign: 'center' }}>
+              <h3 style={{ marginBottom: '8px' }}>No venues configured yet</h3>
+              <p style={{ color: 'var(--ink-secondary)', marginBottom: '16px' }}>
+                Venues will appear here once added by an administrator.
+              </p>
+              <button onClick={loadVenues} className="btn btn-outline btn-sm">
+                Refresh
               </button>
             </div>
           ) : (

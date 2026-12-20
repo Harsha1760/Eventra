@@ -15,8 +15,8 @@ export function EventRow({
   if (!event) return null;
 
   const dateShort = formatDateShort(event.eventDate || bookingDetails?.bookingDate);
-  const venueName = event.venue?.name || 'Hyderabad Amphitheatre';
-  const location = event.venue?.location ? `${event.venue.location} · Hyderabad` : 'Hyderabad';
+  const venueName = event.venue?.name || 'Venue TBA';
+  const location = event.venue?.location || 'Location TBA';
   
   // Starting price derived from actual seat pricing or booking total
   const validPrice =

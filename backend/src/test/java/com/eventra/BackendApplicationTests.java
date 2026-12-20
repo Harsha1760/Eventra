@@ -9,10 +9,12 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.test.context.ActiveProfiles;
 
 import com.eventra.security.JwtService;
 
 @SpringBootTest
+@ActiveProfiles("test")
 class BackendApplicationTests {
 
     @Autowired
@@ -43,16 +45,16 @@ class BackendApplicationTests {
     @Test
     void testNormalizeJdbcUrl() {
         assertEquals(
-                "jdbc:mysql://localhost:3306/eventra",
-                BackendApplication.normalizeJdbcUrl("mysql://localhost:3306/eventra")
+                "jdbc:postgresql://localhost:5432/eventra",
+                BackendApplication.normalizeJdbcUrl("postgresql://localhost:5432/eventra")
         );
         assertEquals(
-                "jdbc:mysql://host:15595/defaultdb?sslMode=REQUIRED",
-                BackendApplication.normalizeJdbcUrl("mysql://host:15595/defaultdb?ssl-mode=REQUIRED")
+                "jdbc:postgresql://ep-example.aws.neon.tech:5432/eventra?sslmode=require",
+                BackendApplication.normalizeJdbcUrl("postgres://ep-example.aws.neon.tech:5432/eventra?sslmode=require")
         );
         assertEquals(
-                "jdbc:mysql://host:15595/defaultdb?sslMode=REQUIRED",
-                BackendApplication.normalizeJdbcUrl("jdbc:mysql://host:15595/defaultdb?sslMode=REQUIRED")
+                "jdbc:postgresql://ep-example.aws.neon.tech:5432/eventra?sslmode=require",
+                BackendApplication.normalizeJdbcUrl("jdbc:postgresql://ep-example.aws.neon.tech:5432/eventra?ssl-mode=require")
         );
         assertEquals(null, BackendApplication.normalizeJdbcUrl(null));
         assertEquals("", BackendApplication.normalizeJdbcUrl("   "));

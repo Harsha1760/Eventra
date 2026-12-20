@@ -64,7 +64,7 @@ EVENTRA powers full-lifecycle event discovery, venue management, seat reservatio
 - **Security**: Spring Security 7.1.1, BCrypt Password Encoder
 - **Authentication**: JSON Web Tokens (JJWT 0.12.6)
 - **Data Persistence**: Spring Data JPA, Hibernate ORM 7.4.5
-- **Database**: MySQL 8.0 (Database name: `eventra`)
+- **Database**: PostgreSQL (Neon Cloud, Database name: `eventra`)
 - **Validation**: Jakarta Validation (`hibernate-validator`)
 - **Build Tool**: Apache Maven (via Maven Wrapper `mvnw`)
 - **Default Port**: `4040`
@@ -86,10 +86,10 @@ HTTP Request
 [Services]                 ──► (Business logic, transactional boundaries, service-layer ownership checks)
      │
      ▼
-[Repositories]             ──► (Spring Data JPA interfaces executing queries on MySQL)
+[Repositories]             ──► (Spring Data JPA interfaces executing queries on PostgreSQL)
      │
      ▼
-[MySQL Database]           ──► (Normalized tables with foreign key constraints)
+[PostgreSQL Database]      ──► (Normalized tables on Neon Cloud with foreign key constraints)
 ```
 
 ---
@@ -117,7 +117,7 @@ sequenceDiagram
     participant Auth as Security Filter
     participant Ctrl as BookingController
     participant Svc as BookingService
-    participant DB as MySQL Database
+    participant DB as PostgreSQL Database
 
     User->>Auth: POST /api/bookings (Bearer Token, eventId, seatIds)
     Auth->>Ctrl: Forward request with authenticated UserPrincipal
@@ -198,7 +198,7 @@ backend/
 │           └── BackendApplicationTests.java  # Automated unit and integration tests
 ├── API_DOCUMENTATION.md                      # Detailed API reference for all endpoints
 ├── BACKEND_ARCHITECTURE.md                   # Architectural flows and security deep-dive
-├── DATABASE_SCHEMA.md                        # Full MySQL table specifications and ER model
+├── DATABASE_SCHEMA.md                        # Full PostgreSQL table specifications and ER model
 └── SETUP_GUIDE.md                            # Environment configuration and run instructions
 ```
 
@@ -207,7 +207,7 @@ backend/
 ## How to Run the Project
 1. **Prerequisites**:
    - Java 21 JDK installed.
-   - MySQL 8.0 running locally on port 3306 with database `eventra`.
+   - Neon Cloud PostgreSQL database `eventra` (or local PostgreSQL on port `5432`) configured in `.env`.
 2. **Build and Test**:
    ```powershell
    .\mvnw.cmd clean test

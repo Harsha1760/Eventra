@@ -1,14 +1,13 @@
 # EVENTRA — Database Schema & Data Dictionary
 
-This document details the actual relational MySQL database schema utilized by the EVENTRA backend.
+This document details the actual relational PostgreSQL database schema utilized by the EVENTRA backend.
 
 ---
 
 ## Database Overview
 - **Database Name**: `eventra`
-- **Engine**: `InnoDB`
-- **Default Charset**: `utf8mb4`
-- **Collation**: `utf8mb4_0900_ai_ci`
+- **Engine**: PostgreSQL (Neon Cloud)
+- **Schema Management**: Flyway (`V1__initial_schema.sql`) + Hibernate (`ddl-auto=validate`)
 - **Total Tables**: 6 (`users`, `venues`, `events`, `seats`, `bookings`, `booking_seats`)
 
 ---
@@ -179,16 +178,18 @@ Join table linking confirmed bookings with the specific reserved seats.
 
 ## 3. Foreign Keys & Indexes
 
-The following foreign keys and indexing constraints are actively enforced in MySQL:
+The following foreign keys and constraints are actively enforced in PostgreSQL:
 
-| Table | Constraint Name | Column | Target Table & Column |
+| Table | Constraint Name | Column(s) | Target / Type |
 |---|---|---|---|
-| `events` | `FKqdxygdernwwt74hdvix9u5nr3` | `venue_id` | `venues(id)` |
-| `seats` | `FKfahhtb0bb0u1wcnqqys0iehmo` | `venue_id` | `venues(id)` |
-| `bookings` | `FK2ww82bk3npaiyu9oeehwtt2q3` | `event_id` | `events(id)` |
-| `bookings` | `FKeyog2oic85xg7hsu2je2lx3s6` | `user_id` | `users(id)` |
-| `booking_seats` | `FKmbi9ciapn0nvat63t0a8tv478` | `booking_id` | `bookings(id)` |
-| `booking_seats` | `FKm2vak166qv8osqwe5qcxsn1p` | `seat_id` | `seats(id)` |
+| `users` | `uk_users_email` | `email` | `UNIQUE` |
+| `events` | `fk_events_venue` | `venue_id` | `REFERENCES venues(id)` |
+| `seats` | `fk_seats_venue` | `venue_id` | `REFERENCES venues(id)` |
+| `seats` | `uk_seats_venue_seat_number` | `venue_id, seat_number` | `UNIQUE` |
+| `bookings` | `fk_bookings_event` | `event_id` | `REFERENCES events(id)` |
+| `bookings` | `fk_bookings_user` | `user_id` | `REFERENCES users(id)` |
+| `booking_seats` | `fk_booking_seats_booking` | `booking_id` | `REFERENCES bookings(id)` |
+| `booking_seats` | `fk_booking_seats_seat` | `seat_id` | `REFERENCES seats(id)` |
 
 ---
 
