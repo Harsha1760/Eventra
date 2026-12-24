@@ -85,6 +85,7 @@ public class SecurityConfig {
             )
             .authorizeHttpRequests(auth -> auth
                 .requestMatchers(HttpMethod.OPTIONS, "/**").permitAll()
+                .requestMatchers(HttpMethod.GET, "/api/health").permitAll()
 
                 // Public auth & user registration
                 .requestMatchers("/api/auth/**").permitAll()
