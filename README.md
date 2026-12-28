@@ -91,6 +91,21 @@ npm run build
 - **Environment**: Docker (`backend/Dockerfile`)
 - **Required Env Vars**: `PORT=4040`, `DB_HOST`, `DB_PORT=5432`, `DB_NAME=eventra`, `DB_USERNAME=neondb_owner`, `DB_PASSWORD`, `FLYWAY_BASELINE_ON_MIGRATE=false`, `JWT_SECRET`, `CORS_ALLOWED_ORIGINS=https://<your-vercel-domain>` (plus `GROQ_API_KEY` if using AI chat).
 
+### Optional backend liveness check
+
+After deploying, open `https://<your-render-service>.onrender.com/api/health`.
+An anonymous GET returns HTTP 200 with plain text `OK` and `Cache-Control: no-store`.
+This only checks that Spring Boot can respond. It does not test PostgreSQL or the booking flow.
+
+For an external check with [cron-job.org](https://console.cron-job.org/), use that URL with GET every 10 minutes
+(`*/10 * * * *`), a 30-second timeout, and no credentials, headers or request body. Warm up the service
+before testing the job. Review two scheduled executions in the job history. Disable the job to let
+the web service idle again. Continuous checks consume [Render Free instance hours](https://render.com/docs/free).
+
+The pool defaults to `HIKARI_MIN_IDLE=0` and `HIKARI_KEEPALIVE_MS=0` and retires idle connections
+after about two minutes. This lets Neon suspend independently. The first database request after a quiet
+period may take longer. Check for environment overrides if Neon stays active.
+
 ### Vercel (Frontend SPA)
 - **Root Directory**: `frontend`
 - **Build Command**: `npm run build` | **Output Directory**: `dist`
